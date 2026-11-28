@@ -156,6 +156,7 @@ return: "page.rows.map(r => ({ room: r.room, seats: num(r.cap, 0) }))"
 | `{ let, request, as? }` | 发出一个 HTTP 请求。 |
 | `{ let, each, concurrency?, request \| steps \| value }` | 对列表中的每一项执行一次。 |
 | `{ let, paginate: { request, next, items, max } }` | 逐页重复同一个请求。 |
+| `{ let, poll: { request, until, every?, max?, error? } }` | 重复请求，直到 `until` 成立。 |
 | `{ let, extract: { from, each, fields }, limit? }` | 从 HTML 中提取条目。 |
 | `{ if, then, else? }` | 条件分支。 |
 | `{ check, error }` | 条件不成立时带着信息失败。 |
@@ -167,9 +168,29 @@ return: "page.rows.map(r => ({ room: r.room, seats: num(r.cap, 0) }))"
 
 其中几种步骤需要多说几句。
 
-**请求**有两种写法：用 `campus: <service>` 指定校园服务，再写该服务上的路径；或者写一个属于 `network` 域名的公开 `https` URL。`as` 决定怎样读取回复，可以是 `json`、`text`、`html` 或 `response`。用 `response` 时，无论状态码是多少，都会得到 `{ status, url, headers, text }`；其他几种写法在状态码不是 2xx 时会失败。
+**请求**有两种写法：用 `campus: <service>` 指定校园服务，再写该服务上的路径；或者写一个属于 `network` 域名的公开 `https` URL。`as` 决定怎样读取回复，可以是 `json`、`text`、`html`、`response` 或 `sse`。用 `response` 时，无论状态码是多少，都会得到 `{ status, url, headers, text }`；其他几种写法在状态码不是 2xx 时会失败。
 
 **`each`** 遍历的列表最多 50 项，同时运行 1 到 4 个，其中可以使用 `item` 和 `index`。**`paginate`** 在 `next` 不为 null 时重复请求，最多 30 页。
+
+**`as: sse`** 会把 `text/event-stream` 一直读到结束（受请求的 `timeout` 和工具的 `seconds` 限制），得到 `[{ event, id, data }]`；`data` 若是 JSON 就会被解析，注释行会被丢弃，最多保留 5000 个事件。校园请求除 `GET`、`POST` 外还可以使用 `PUT` 和 `DELETE`，公开请求只能用 `GET` 和 `POST`。
+
+**`poll`** 用于“稍后才有结果”的任务：重复发出请求，直到 `until`（可使用 `result` 和 `attempt`）成立，并返回那次的结果。`every` 默认 2 秒（0.5 到 30 秒），`max` 默认 20（1 到 60），而且不会超过工具的时限；仍未成立时以 `poll_timeout` 失败，并显示 `error` 模板的内容。
+
+```yaml title="示例"
+- let: h
+  poll:
+    request: { campus: xiaobei, url: '/_api/chat/threads/${tid}/history' }
+    until: turnDone(result)
+    every: 2s
+    max: 55
+    error: 已等 ${(attempt + 1) * 2} 秒，对方还没答完
+  as: json
+- let: events          # 事件流：[{ event, id, data }]
+  request: { campus: zhixue, url: /api/chat, method: POST, json: "{ ... }", timeout: 100s }
+  as: sse
+- request: { campus: xiaobei, url: '/_api/chat/conversations/${cid}', method: DELETE }
+  as: response
+```
 
 **`extract`** 用 CSS 选择器从 HTML 中选出元素。每个字段的值可以经过管道处理，例如 `text`、`attr href`、`url`、`num`、`date` 和 `match <regex>`。
 

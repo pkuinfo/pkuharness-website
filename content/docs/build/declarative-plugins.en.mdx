@@ -219,6 +219,7 @@ Each step does one thing. A step may bind its result to a name with `let: name`.
 | `{ let, request, as? }` | Sends one HTTP request. |
 | `{ let, each, concurrency?, request \| steps \| value }` | Runs once for each item of a list. |
 | `{ let, paginate: { request, next, items, max } }` | Repeats a request page by page. |
+| `{ let, poll: { request, until, every?, max?, error? } }` | Repeats a request until `until` holds. |
 | `{ let, extract: { from, each, fields }, limit? }` | Picks items out of HTML. |
 | `{ if, then, else? }` | Branches. |
 | `{ check, error }` | Fails with a message when a condition is false. |
@@ -232,12 +233,38 @@ A few steps need more explanation.
 
 A **request** either names a campus service with `campus: <service>` and a path on that service, or
 gives a public `https` URL on one of the `network` hosts. `as` says how to read the reply: `json`,
-`text`, `html` or `response`. With `response` you get `{ status, url, headers, text }` for any
+`text`, `html`, `response` or `sse`. With `response` you get `{ status, url, headers, text }` for any
 status code. The other forms fail when the status is not 2xx.
 
 **`each`** runs over a list of at most 50 items, with 1 to 4 running at the same time. Inside it,
 `item` and `index` are in scope. **`paginate`** repeats the request while `next` is not null, for at
 most 30 pages.
+
+**`as: sse`** reads a `text/event-stream` to its end (bounded by the request's `timeout` and the tool's
+`seconds`) and gives `[{ event, id, data }]`; `data` is parsed when it is JSON, comments are dropped,
+and at most 5000 events are kept. Campus requests may also use `PUT` and `DELETE` besides `GET` and
+`POST`; public requests stay `GET` and `POST`.
+
+**`poll`** is for jobs that answer later: it repeats the request until `until` (which sees `result`
+and `attempt`) holds, and returns that result. `every` defaults to 2 s (0.5 to 30 s) and `max` to 20
+(1 to 60); it never runs past the tool's deadline, and otherwise fails with code `poll_timeout` and
+the `error` template.
+
+```yaml title="Example"
+- let: h
+  poll:
+    request: { campus: xiaobei, url: '/_api/chat/threads/${tid}/history' }
+    until: turnDone(result)
+    every: 2s
+    max: 55
+    error: not done after ${(attempt + 1) * 2} s
+  as: json
+- let: events          # event stream：[{ event, id, data }]
+  request: { campus: zhixue, url: /api/chat, method: POST, json: "{ ... }", timeout: 100s }
+  as: sse
+- request: { campus: xiaobei, url: '/_api/chat/conversations/${cid}', method: DELETE }
+  as: response
+```
 
 **`extract`** selects elements from HTML with a CSS selector. Each field can pass its value through
 pipes such as `text`, `attr href`, `url`, `num`, `date` and `match <regex>`.
