@@ -25,3 +25,6 @@ yarn-error.log*
 .vercel
 next-env.d.ts
 deploy/.env
+
+# local feedback data (FEEDBACK_DIR default)
+/.data

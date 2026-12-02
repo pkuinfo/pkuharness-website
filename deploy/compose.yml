@@ -4,9 +4,13 @@ services:
   website:
     image: ghcr.io/pkuinfo/pkuharness-website:latest
     restart: unless-stopped
-    env_file: .env # NEXT_PUBLIC_SITE_URL, optional GITHUB_TOKEN (fine-grained, no scopes: raises API limits)
+    env_file: .env # NEXT_PUBLIC_SITE_URL, FEEDBACK_SECRET, FEEDBACK_ADMIN_TOKEN, optional GITHUB_TOKEN (fine-grained, no scopes: raises API limits)
     ports:
       - 127.0.0.1:3100:3000
+    environment:
+      FEEDBACK_DIR: /data/feedback
+    volumes:
+      - ./data:/data # app feedback (JSONL); the only state on this server worth a backup
     mem_limit: 1g
     logging:
       driver: json-file

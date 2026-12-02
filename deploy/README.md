@@ -8,9 +8,9 @@ Cloudflare (proxy) ──► Caddy :443 (TLS, compression)
                          └─ everything else ─► 127.0.0.1:3100 ─► Docker: pkuharness-website (Next.js standalone)
 ```
 
-The container is stateless: docs and pages are baked into the image, and marketplace and release
-data are fetched from GitHub and cached in memory for about an hour. Nothing on the server needs a
-backup.
+Docs and pages are baked into the image, and marketplace and release data are fetched from GitHub
+and cached in memory for about an hour. The one piece of state is **app feedback**:
+`/opt/pkuharness-website/data/feedback` (mounted at `/data`), worth a backup.
 
 ## How a change reaches production
 
@@ -47,6 +47,32 @@ pkuharness.com {
 	}
 }
 ```
+
+## App feedback
+
+`POST /api/feedback/challenge`, `/api/feedback/register` and `/api/feedback` take feedback from the
+app (protocol in `src/lib/feedback/service.ts`). Only a release-signed install on a real device can
+send: it registers a keystore key with an Android key attestation chain that must reach Google's
+root and name `org.pkuinfo.harness` with our release certificate, then signs each feedback with it.
+Limits: 3 per device per 10 minutes and 10 a day, 30 a day per network, 2,000 a day in total,
+5 device registrations a day per network.
+
+Files in `data/feedback/` (owned by the container user, uid of `app` in the image):
+
+| File             | What                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `feedback.jsonl` | One feedback per line: id, time, device id, salted network hash, security level, payload |
+| `devices.jsonl`  | Registered device keys                                                                   |
+| `banned.txt`     | Device ids (one per line) refused from now on; edit by hand, read on every request       |
+
+`.env` needs `FEEDBACK_SECRET` (random, keeps challenges and network hashes stable) and
+`FEEDBACK_ADMIN_TOKEN` (for reading). Read the latest feedback:
+
+```bash
+curl -s -H "Authorization: Bearer $FEEDBACK_ADMIN_TOKEN" https://pkuharness.com/api/feedback | jq
+```
+
+`FEEDBACK_ALLOW_SOFTWARE=1` (accept emulator keys) is for local testing only; never set it in production.
 
 ## First-time setup on a new server
 
