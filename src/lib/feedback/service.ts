@@ -6,7 +6,7 @@ import { createRateLimiter } from '@/lib/marketplace/rate-limit';
 import { AttestationError, deviceIdOf, type SecurityLevel, verifyAttestation } from './attestation';
 
 /**
- * Feedback from the PKU harness app (protocol: content/docs/feedback, docs/FEEDBACK.md in the app).
+ * Feedback from the PKU harness app (protocol: docs/FEEDBACK.md in pkuinfo/pku-harness).
  *
  * 1. POST /api/feedback/challenge { purpose } → a single-use challenge (HMAC-signed, 5 minutes).
  * 2. Once per install, POST /api/feedback/register { challenge, chain }: an Android key attestation
