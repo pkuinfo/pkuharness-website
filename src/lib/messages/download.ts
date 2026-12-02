@@ -28,6 +28,7 @@ export const en = {
 
   verify: {
     title: 'Verify the file',
+    optional: 'Optional',
     lede: 'Compare these values with the file you downloaded. On a computer, you can compute the checksum with `sha256sum pku-harness-*.apk`.',
     sha256: 'File SHA-256',
     cert: 'Signing certificate SHA-256',
@@ -91,15 +92,13 @@ export const en = {
   },
 
   notes: {
-    title: 'Release notes',
-    from: 'From the GitHub release',
+    title: "What's new",
   },
 
   history: {
-    title: 'All versions',
-    current: 'Current',
-    firstOnly: 'This is the first public release. Older versions will be listed here after new ones are released.',
-    noApk: 'No APK attached',
+    title: 'Earlier versions',
+    count: (n: number) => `${n} ${n === 1 ? 'version' : 'versions'}`,
+    lede: 'You only need the latest version. Older APKs are kept here for reference. What changed in each version, with its build details, is on',
   },
 
   soon: {
@@ -170,6 +169,7 @@ export const zh: typeof en = {
 
   verify: {
     title: '校验安装包',
+    optional: '可选',
     lede: '请用下面的值核对你下载的文件。在电脑上，可以用 `sha256sum pku-harness-*.apk` 计算校验值。',
     sha256: '文件 SHA-256',
     cert: '签名证书 SHA-256',
@@ -229,15 +229,13 @@ export const zh: typeof en = {
   },
 
   notes: {
-    title: '发布说明',
-    from: '摘自 GitHub 发布页',
+    title: '更新内容',
   },
 
   history: {
-    title: '所有版本',
-    current: '当前',
-    firstOnly: '这是第一个公开版本。发布新版本之后，旧版本会列在这里。',
-    noApk: '未附带 APK',
+    title: '历史版本',
+    count: (n) => `共 ${n} 个`,
+    lede: '安装最新版本即可。旧版本的安装包留在这里备查。每个版本的改动和构建信息见',
   },
 
   soon: {

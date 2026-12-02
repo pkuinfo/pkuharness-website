@@ -1,5 +1,3 @@
-import { Markdown } from 'fumadocs-core/content/md';
-import { remarkGfm } from 'fumadocs-core/mdx-plugins/remark-gfm';
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -22,7 +20,7 @@ import { Timeline } from '@/components/ui/timeline';
 import { cn } from '@/lib/cn';
 import { htmlLang, type Lang, localePath } from '@/lib/i18n';
 import { t } from '@/lib/messages';
-import { formatBytes, pickLatest, type Release, type ReleasesResult } from '@/lib/releases';
+import { formatBytes, pickLatest, type Release, type ReleasesResult, whatsNew } from '@/lib/releases';
 import { github, repos } from '@/lib/shared';
 import { CopyButton } from './copy-button';
 
@@ -75,7 +73,7 @@ function Hash({ value }: { value: string }) {
 export async function DownloadView({ data, lang, preview }: { data: ReleasesResult; lang: Lang; preview?: boolean }) {
   const m = t(lang).download;
   const latest = pickLatest(data.releases);
-  const withApk = data.releases.filter((r) => r.apks.length > 0);
+  const older = data.releases.filter((r) => r.apks.length > 0 && r !== latest);
   return (
     <div className="flex flex-col">
       <header className="relative isolate -mt-14 overflow-hidden pt-14">
@@ -103,7 +101,7 @@ export async function DownloadView({ data, lang, preview }: { data: ReleasesResu
           <Updates m={m} />
         </div>
 
-        {withApk.length > 0 && <History releases={withApk} latest={latest} lang={lang} m={m} />}
+        {older.length > 0 && <History releases={older} lang={lang} m={m} />}
 
         <BuildFromSource lang={lang} m={m} collapsed={Boolean(latest)} />
       </div>
@@ -146,6 +144,7 @@ async function LatestRelease({ release, lang, m }: { release: Release; lang: Lan
           <p className="mt-2 text-sm text-fd-muted-foreground">
             {m.latest.released(formatDate(release.publishedAt, lang))}
           </p>
+          <WhatsNew items={whatsNew(release.body, lang)} m={m} className="mt-5" />
 
           <ul className="mt-7 space-y-4">
             {release.apks.map((a, i) => (
@@ -200,39 +199,62 @@ async function LatestRelease({ release, lang, m }: { release: Release; lang: Lan
         </figure>
       </div>
 
-      <div className="border-t border-fd-border p-5 sm:px-8 sm:py-7">
-        <div className="flex items-center gap-2">
+      <details className="group border-t border-fd-border">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 marker:hidden focus-visible:outline-2 focus-visible:outline-fd-ring sm:px-8">
+          <ChevronDown
+            className="size-4 -rotate-90 text-fd-muted-foreground transition-transform group-open:rotate-0"
+            aria-hidden="true"
+          />
           <ShieldCheck className="size-4 text-up" aria-hidden="true" />
           <h3 className="font-semibold">{m.verify.title}</h3>
-        </div>
-        <p className="mt-1.5 text-sm text-fd-muted-foreground">
-          <Rich text={m.verify.lede} />
-        </p>
-        <dl className="mt-5 grid gap-5 lg:grid-cols-2 lg:gap-8">
-          <HashRow label={m.verify.sha256} value={primary.sha256} m={m} empty={m.verify.noSha} />
-          {facts.cert && <HashRow label={m.verify.cert} value={facts.cert} m={m} note={m.verify.certNote} />}
-        </dl>
-        {(facts.versionCode || facts.runtime || facts.commit) && (
-          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-t border-dashed border-fd-border pt-5 text-sm">
-            {facts.versionCode && <Fact label={m.facts.versionCode} value={facts.versionCode} />}
-            {facts.runtime && <Fact label={m.facts.runtime} value={facts.runtime.slice(0, 12)} title={facts.runtime} />}
-            {facts.commit && (
-              <Fact
-                label={m.facts.commit}
-                value={
-                  <a
-                    href={`${github(repos.app)}/commit/${facts.commit}`}
-                    className="underline decoration-fd-border underline-offset-4 hover:text-fd-primary"
-                  >
-                    {facts.commit.slice(0, 7)}
-                  </a>
-                }
-              />
-            )}
+          <span className="text-sm text-fd-muted-foreground">{m.verify.optional}</span>
+        </summary>
+        <div className="px-5 pb-6 sm:px-8 sm:pb-7">
+          <p className="text-sm text-fd-muted-foreground">
+            <Rich text={m.verify.lede} />
+          </p>
+          <dl className="mt-5 grid gap-5 lg:grid-cols-2 lg:gap-8">
+            <HashRow label={m.verify.sha256} value={primary.sha256} m={m} empty={m.verify.noSha} />
+            {facts.cert && <HashRow label={m.verify.cert} value={facts.cert} m={m} note={m.verify.certNote} />}
           </dl>
-        )}
-      </div>
+          {(facts.versionCode || facts.runtime || facts.commit) && (
+            <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-t border-dashed border-fd-border pt-5 text-sm">
+              {facts.versionCode && <Fact label={m.facts.versionCode} value={facts.versionCode} />}
+              {facts.runtime && (
+                <Fact label={m.facts.runtime} value={facts.runtime.slice(0, 12)} title={facts.runtime} />
+              )}
+              {facts.commit && (
+                <Fact
+                  label={m.facts.commit}
+                  value={
+                    <a
+                      href={`${github(repos.app)}/commit/${facts.commit}`}
+                      className="underline decoration-fd-border underline-offset-4 hover:text-fd-primary"
+                    >
+                      {facts.commit.slice(0, 7)}
+                    </a>
+                  }
+                />
+              )}
+            </dl>
+          )}
+        </div>
+      </details>
     </section>
+  );
+}
+
+function WhatsNew({ items, m, className }: { items: string[]; m: M; className?: string }) {
+  if (!items.length) return null;
+  return (
+    <div className={className}>
+      <h3 className="text-sm font-medium">{m.notes.title}</h3>
+      <ul className="mt-2 max-w-[62ch] list-disc space-y-1 ps-5 text-sm leading-6 text-fd-muted-foreground marker:text-fd-border">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -375,82 +397,64 @@ function Updates({ m }: { m: M }) {
   );
 }
 
-function History({ releases, latest, lang, m }: { releases: Release[]; latest?: Release; lang: Lang; m: M }) {
+function History({ releases, lang, m }: { releases: Release[]; lang: Lang; m: M }) {
   return (
-    <section aria-labelledby="history-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="history-title" className="text-2xl font-semibold tracking-[-0.02em]">
-          {m.history.title}
-        </h2>
+    <details className="group border-t border-fd-border pt-8">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 marker:hidden focus-visible:outline-2 focus-visible:outline-fd-ring">
+        <ChevronDown
+          className="size-5 -rotate-90 text-fd-muted-foreground transition-transform group-open:rotate-0"
+          aria-hidden="true"
+        />
+        <h2 className="text-2xl font-semibold tracking-[-0.02em]">{m.history.title}</h2>
+        <span className="text-sm text-fd-muted-foreground">{m.history.count(releases.length)}</span>
+      </summary>
+      <p className="mt-4 max-w-[70ch] text-sm leading-6 text-fd-muted-foreground">
+        {m.history.lede}{' '}
         <a
           href={RELEASES_URL}
-          className="inline-flex items-center gap-1 text-sm text-fd-muted-foreground hover:text-fd-foreground"
+          className="inline-flex items-center gap-1 text-fd-primary underline-offset-4 hover:underline"
         >
-          <GitHubIcon className="size-3.5" />
           GitHub Releases
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </a>
-      </div>
+      </p>
       <Timeline
         className="mt-8"
-        items={releases.map((r) => {
-          const current = r === latest;
-          return {
-            id: r.tag,
-            status: current ? 'current' : 'default',
-            title: (
-              <a href={r.htmlUrl} className="font-mono tabular-nums hover:text-fd-primary">
-                {r.tag}
-              </a>
-            ),
-            meta: (
-              <>
-                {formatDate(r.publishedAt, lang)}
-                {current && (
-                  <span className="ms-2 rounded-md bg-fd-primary/10 px-1.5 py-0.5 text-xs font-medium text-fd-primary">
-                    {m.history.current}
-                  </span>
-                )}
-                {r.prerelease && <span className="ms-2 text-xs">{m.latest.prerelease}</span>}
-              </>
-            ),
-            content: (
-              <div className="space-y-4">
-                <ul className="flex flex-wrap gap-x-5 gap-y-2">
-                  {r.apks.map((a) => (
-                    <li key={a.url}>
-                      <a
-                        href={a.url}
-                        className="inline-flex items-center gap-1.5 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-                      >
-                        <ArrowDownToLine className="size-3.5" aria-hidden="true" />
-                        <span className="font-mono text-xs">{a.name}</span>
-                        <span className="tabular-nums">{formatBytes(a.size)}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                {r.body.trim() && (
-                  <details open={current} className="group overflow-hidden rounded-2xl border border-fd-border">
-                    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium marker:hidden focus-visible:outline-2 focus-visible:outline-fd-ring">
-                      <ChevronDown
-                        className="size-4 -rotate-90 text-fd-muted-foreground transition-transform group-open:rotate-0"
-                        aria-hidden="true"
-                      />
-                      {m.notes.title}
-                      <span className="text-xs font-normal text-fd-muted-foreground">{m.notes.from}</span>
-                    </summary>
-                    <div className="prose prose-sm max-w-none min-w-0 border-t border-fd-border px-5 py-4 text-sm dark:prose-invert [&_code]:text-[12px] [&_code]:break-all [&_h2]:mt-4 [&_h2]:text-base [&_h2]:first:mt-0 [&_h3]:text-sm [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:my-2 [&_table]:w-full [&_table]:table-fixed [&_td]:py-1.5 [&_td]:align-top [&_td]:break-words [&_th]:break-words [&_td:first-child]:w-[34%] [&_th:first-child]:w-[34%] sm:[&_td:first-child]:w-44 sm:[&_th:first-child]:w-44">
-                      <Markdown remarkPlugins={[remarkGfm]}>{r.body}</Markdown>
-                    </div>
-                  </details>
-                )}
-              </div>
-            ),
-          };
-        })}
+        items={releases.map((r) => ({
+          id: r.tag,
+          status: 'default',
+          title: (
+            <a href={r.htmlUrl} className="font-mono tabular-nums hover:text-fd-primary">
+              {r.tag}
+            </a>
+          ),
+          meta: (
+            <>
+              {formatDate(r.publishedAt, lang)}
+              {r.prerelease && <span className="ms-2 text-xs">{m.latest.prerelease}</span>}
+            </>
+          ),
+          content: (
+            <div>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                {r.apks.map((a) => (
+                  <li key={a.url}>
+                    <a
+                      href={a.url}
+                      className="inline-flex items-center gap-1.5 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+                    >
+                      <ArrowDownToLine className="size-3.5" aria-hidden="true" />
+                      <span className="font-mono text-xs">{a.name}</span>
+                      <span className="tabular-nums">{formatBytes(a.size)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+        }))}
       />
-      {releases.length === 1 && <p className="mt-6 text-sm text-fd-muted-foreground">{m.history.firstOnly}</p>}
-    </section>
+    </details>
   );
 }
 

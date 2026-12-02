@@ -107,6 +107,27 @@ export function normalizeReleases(data: GhRelease[]): Release[] {
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 }
 
+const NOTES_HEADING = { en: /^#{2,3}\s+What['’]s new\s*$/i, zh: /^#{2,3}\s+更新内容\s*$/ } as const;
+
+/**
+ * The short "what's new" bullets of a release, in one language: the `- ` lines under
+ * `## What's new` / `## 更新内容` (docs/releases/<version>.md in the app repo). The rest of the body
+ * (checksums, build facts) is for the verify panel and GitHub, not for the reader.
+ */
+export function whatsNew(body: string, lang: 'en' | 'zh'): string[] {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex((l) => NOTES_HEADING[lang].test(l.trim()));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (/^#{1,6}\s/.test(l) || l.startsWith('<')) break;
+    const m = /^[-*]\s+(.+)$/.exec(l);
+    if (m) out.push(m[1].replace(/\*\*|__|`/g, '').trim());
+  }
+  return out;
+}
+
 /** Latest stable release with an APK, else the latest release with an APK. */
 export function pickLatest(releases: Release[]): Release | undefined {
   const withApk = releases.filter((r) => r.apks.length > 0);
